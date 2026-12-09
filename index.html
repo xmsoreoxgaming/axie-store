@@ -5,22 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Axie Store</title>
 <meta name="description" content="Pick up to 3 Axies, see your team total in pesos, pay with GCash, and get them in your Ronin wallet.">
-<meta name="theme-color" content="#101a33">
+<meta name="theme-color" content="#e6dcfa">
 <style>
   :root {
-    --bg: #101a33;
-    --surface: #18264a;
-    --surface-2: #213362;
-    --line: #34477c;
-    --text: #f3f6ff;
-    --muted: #aebbe0;
-    --accent: #ffcf4a;      /* selected highlight + prices */
-    --accent-ink: #2a1f00;
-    --aqua: #5fd4c4;        /* buttons and links */
-    --aqua-ink: #04302a;
-    --danger: #ff8a7a;
+    --bg: #e6dcfa;          /* lilac page background */
+    --surface: #f7f3ff;     /* cards and panels */
+    --surface-2: #ddd0f7;   /* chips and secondary buttons */
+    --line: #b9a5e8;        /* borders */
+    --text: #2b1d4f;        /* main text */
+    --muted: #5b4b86;       /* secondary text */
+    --accent: #6a3fd0;      /* selected highlight, prices, step numbers */
+    --accent-ink: #ffffff;
+    --aqua: #5a2fc0;        /* links and hover borders */
+    --aqua-ink: #ffffff;
     --radius: 18px;
-    color-scheme: dark;
+    color-scheme: light;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -96,7 +95,7 @@
     background: var(--accent); color: var(--accent-ink);
     transform: scale(0); transition: transform .18s cubic-bezier(.3,1.6,.5,1);
   }
-  .card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(255,207,74,.28); }
+  .card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(106,63,208,.28); }
   .card[aria-pressed="true"] .check { transform: scale(1); }
 
   /* ---------- Checkout ---------- */
@@ -119,7 +118,7 @@
     display: grid; place-items: center; text-align: center; padding: 16px; color: var(--muted); font-size: .9rem;
   }
   #receiptPreview { display: none; max-width: 100%; max-height: 320px; border-radius: 12px; margin-top: 10px; border: 1px solid var(--line); }
-  .notice { background: rgba(255,207,74,.12); border: 1px solid rgba(255,207,74,.45); border-radius: 12px; padding: 10px 12px; margin-top: 16px; font-size: .95rem; }
+  .notice { background: rgba(106,63,208,.1); border: 1px solid rgba(106,63,208,.4); border-radius: 12px; padding: 10px 12px; margin-top: 16px; font-size: .95rem; }
   .help { margin: 26px 0 0; font-size: .95rem; }
 
   /* ---------- Buttons ---------- */
@@ -130,14 +129,14 @@
   }
   .btn:hover { background: var(--line); }
   .btn:active { transform: scale(.96); }
-  .btn.primary { background: var(--aqua); border-color: var(--aqua); color: var(--aqua-ink); }
-  .btn.primary:hover { background: #7fe3d5; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { background: #7d55e0; border-color: #7d55e0; }
   .btn.small { min-height: 40px; padding: 0 12px; font-size: .9rem; }
 
   /* ---------- Sticky bar ---------- */
   .bar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-    background: rgba(16,26,51,.96); backdrop-filter: blur(8px);
+    background: rgba(230,220,250,.96); backdrop-filter: blur(8px);
     border-top: 1px solid var(--line);
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
   }
@@ -160,7 +159,7 @@
     background: var(--surface); color: var(--text);
     border: 1px solid var(--line); border-radius: 22px; padding: 18px;
   }
-  dialog::backdrop { background: rgba(5,9,20,.75); }
+  dialog::backdrop { background: rgba(43,29,79,.6); }
   dialog[open] { animation: pop .18s ease; }
   @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
   dialog h2 { margin: 0 0 10px; }
@@ -308,7 +307,9 @@ const CONFIG = {
 
 /* =====================================================================
    2. EDIT YOUR AXIES HERE (one { ... } per Axie)
-   - image:   a link or file name like "axies/1.png". Leave "" to use a placeholder picture.
+   - image:   leave "" and just upload your picture as axies/<id>.png (id 1 -> axies/1.png).
+              Or write any link / file name here, e.g. "axies/my-axie.png" or "https://...".
+              If no picture is found, a placeholder is shown.
    - price:   number in pesos, no commas (1500 = ₱1,500)
    - speed:   higher = faster
    - breeds:  number of breeds (lower is better)
@@ -346,7 +347,8 @@ function placeholder(id) {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><rect width='200' height='200' fill='${c2}'/><path d='M60 62 L45 25 L82 50Z M140 62 L155 25 L118 50Z' fill='${c1}'/><ellipse cx='100' cy='118' rx='62' ry='55' fill='${c1}'/><ellipse cx='78' cy='103' rx='13' ry='16' fill='#fff'/><ellipse cx='122' cy='103' rx='13' ry='16' fill='#fff'/><circle cx='81' cy='106' r='7' fill='#16213e'/><circle cx='119' cy='106' r='7' fill='#16213e'/><path d='M82 138 Q100 152 118 138' stroke='#16213e' stroke-width='5' fill='none' stroke-linecap='round'/></svg>`;
   return "data:image/svg+xml," + encodeURIComponent(svg);
 }
-const imgOf = item => item.image || placeholder(item.id);
+const imgOf = item => item.image || `axies/${item.id}.png`;   // no image set? looks for axies/<id>.png
+const imgFallback = "this.onerror=null;this.src=PLACEHOLDER(this.dataset.id)";
 const byId = id => ITEMS.find(i => i.id === id);
 
 /* Fill in text from CONFIG */
@@ -391,7 +393,7 @@ function renderGrid() {
     const on = selected.includes(item.id);
     return `<li>
       <button class="card" type="button" data-id="${item.id}" aria-pressed="${on}">
-        <img src="${esc(imgOf(item))}" alt="" loading="lazy">
+        <img src="${esc(imgOf(item))}" data-id="${item.id}" onerror="${imgFallback}" alt="" loading="lazy">
         <span class="check" aria-hidden="true">✓</span>
         <span class="info" style="display:block">
           <p class="name">${esc(item.name)}</p>
@@ -499,7 +501,7 @@ $("viewBtn").addEventListener("click", () => {
   if (!selected.length) return toast("Pick at least 1 Axie to view your team.");
   $("teamGrid").innerHTML = selected.map(id => {
     const i = byId(id);
-    return `<div class="mini"><img src="${esc(imgOf(i))}" alt="${esc(i.name)}"><div><b>${esc(i.name)}</b>Speed ${i.speed} · ${i.breeds} breeds<p class="price">${peso(i.price)}</p></div></div>`;
+    return `<div class="mini"><img src="${esc(imgOf(i))}" data-id="${i.id}" onerror="${imgFallback}" alt="${esc(i.name)}"><div><b>${esc(i.name)}</b>Speed ${i.speed} · ${i.breeds} breeds<p class="price">${peso(i.price)}</p></div></div>`;
   }).join("");
   $("teamTotal").textContent = `Team total: ${peso(total())}`;
   $("teamMsg").innerHTML = `Take a screenshot and send it to ${esc(CONFIG.yourName)} on TikTok (${esc(CONFIG.tiktokHandle)}).`;
@@ -529,6 +531,8 @@ $("grid").addEventListener("click", e => {
 });
 $("sort").addEventListener("change", renderGrid);
 $("seller").addEventListener("change", renderGrid);
+
+window.PLACEHOLDER = placeholder;
 
 /* Start */
 applyConfig();
