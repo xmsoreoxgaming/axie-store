@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Axie Store</title>
+<meta name="description" content="Pick up to 3 Axies, see your team total in pesos, pay with GCash, and get them in your Ronin wallet.">
+<meta name="theme-color" content="#101a33">
+<style>
+  :root {
+    --bg: #101a33;
+    --surface: #18264a;
+    --surface-2: #213362;
+    --line: #34477c;
+    --text: #f3f6ff;
+    --muted: #aebbe0;
+    --accent: #ffcf4a;      /* selected highlight + prices */
+    --accent-ink: #2a1f00;
+    --aqua: #5fd4c4;        /* buttons and links */
+    --aqua-ink: #04302a;
+    --danger: #ff8a7a;
+    --radius: 18px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  a { color: var(--aqua); text-underline-offset: 3px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- Header ---------- */
+  header { padding: 28px 0 8px; }
+  .brand { font-weight: 800; color: var(--accent); font-size: 1rem; margin: 0 0 6px; }
+  h1 { font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.05; margin: 0 0 12px; letter-spacing: -0.02em; }
+  .lede { color: var(--muted); max-width: 60ch; margin: 0; font-size: 1.05rem; }
+
+  .steps { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; counter-reset: step; }
+  .steps li {
+    counter-increment: step;
+    display: flex; gap: 12px; align-items: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+  }
+  .steps li::before {
+    content: counter(step);
+    flex: none; width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 800;
+    background: var(--accent); color: var(--accent-ink);
+  }
+  @media (min-width: 720px) { .steps { grid-template-columns: repeat(3, 1fr); } }
+
+  /* ---------- Controls ---------- */
+  .controls { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; margin: 26px 0 16px; }
+  .field label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  select, input[type="text"] {
+    width: 100%; min-height: 48px; padding: 0 12px; font: inherit; color: var(--text);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  }
+  input[type="file"] { width: 100%; color: var(--muted); font: inherit; }
+  .count { grid-column: 1 / -1; color: var(--muted); font-size: .95rem; margin: 0; }
+  .count strong { color: var(--accent); }
+
+  /* ---------- Grid ---------- */
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(2, 1fr); list-style: none; padding: 0; margin: 0; }
+  @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 900px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+
+  .card {
+    position: relative; width: 100%; text-align: left; cursor: pointer;
+    font: inherit; color: inherit;
+    background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius);
+    padding: 0; overflow: hidden;
+    transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--aqua); }
+  .card:active { transform: scale(.97); }
+  .card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--surface-2); }
+  .card .info { padding: 10px 12px 12px; }
+  .card .name { font-weight: 700; margin: 0 0 2px; }
+  .card .seller { font-size: .8rem; color: var(--muted); margin: 0 0 8px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+  .stats li { font-size: .78rem; background: var(--surface-2); border-radius: 999px; padding: 2px 9px; color: var(--muted); }
+  .stats b { color: var(--text); }
+  .price { font-size: 1.2rem; font-weight: 800; color: var(--accent); margin: 0; }
+  .check {
+    position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 900; font-size: 1.1rem;
+    background: var(--accent); color: var(--accent-ink);
+    transform: scale(0); transition: transform .18s cubic-bezier(.3,1.6,.5,1);
+  }
+  .card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(255,207,74,.28); }
+  .card[aria-pressed="true"] .check { transform: scale(1); }
+
+  /* ---------- Checkout ---------- */
+  #checkout { margin-top: 44px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 16px; }
+  #checkout h2 { margin: 0 0 4px; font-size: 1.5rem; }
+  #checkout h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+  .muted { color: var(--muted); }
+  .summary { list-style: none; padding: 0; margin: 0; }
+  .summary li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .summary .total { font-weight: 800; color: var(--accent); border-bottom: 0; font-size: 1.15rem; }
+  .pay { display: grid; gap: 16px; }
+  @media (min-width: 720px) { .pay { grid-template-columns: 1fr 1fr; align-items: start; } }
+  .gcash { background: var(--surface-2); border-radius: 14px; padding: 14px; }
+  .gcash dl { margin: 0; }
+  .gcash dt { font-size: .8rem; color: var(--muted); }
+  .gcash dd { margin: 0 0 10px; font-weight: 800; font-size: 1.25rem; }
+  .qr { width: 100%; max-width: 240px; aspect-ratio: 1; border-radius: 14px; background: #fff; object-fit: contain; display: block; }
+  .qr-empty {
+    width: 100%; max-width: 240px; aspect-ratio: 1; border-radius: 14px; border: 2px dashed var(--line);
+    display: grid; place-items: center; text-align: center; padding: 16px; color: var(--muted); font-size: .9rem;
+  }
+  #receiptPreview { display: none; max-width: 100%; max-height: 320px; border-radius: 12px; margin-top: 10px; border: 1px solid var(--line); }
+  .notice { background: rgba(255,207,74,.12); border: 1px solid rgba(255,207,74,.45); border-radius: 12px; padding: 10px 12px; margin-top: 16px; font-size: .95rem; }
+  .help { margin: 26px 0 0; font-size: .95rem; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    min-height: 48px; padding: 0 18px; font: inherit; font-weight: 700; cursor: pointer;
+    border-radius: 14px; border: 2px solid var(--line); background: var(--surface-2); color: var(--text);
+    transition: transform .12s ease, background .15s ease;
+  }
+  .btn:hover { background: var(--line); }
+  .btn:active { transform: scale(.96); }
+  .btn.primary { background: var(--aqua); border-color: var(--aqua); color: var(--aqua-ink); }
+  .btn.primary:hover { background: #7fe3d5; }
+  .btn.small { min-height: 40px; padding: 0 12px; font-size: .9rem; }
+
+  /* ---------- Sticky bar ---------- */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: rgba(16,26,51,.96); backdrop-filter: blur(8px);
+    border-top: 1px solid var(--line);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .bar-inner { max-width: 1040px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; justify-content: space-between; }
+  .total-box { display: flex; flex-direction: column; line-height: 1.1; }
+  .total-box span { font-size: .8rem; color: var(--muted); }
+  .total-box strong { font-size: 1.6rem; color: var(--accent); }
+  .bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 480px) {
+    .bar-inner { gap: 6px; }
+    .bar-actions { width: 100%; }
+    .bar-actions .btn { flex: 1; padding: 0 8px; }
+    .total-box { flex-direction: row; align-items: baseline; gap: 8px; width: 100%; }
+    body { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  }
+
+  /* ---------- Modal ---------- */
+  dialog {
+    width: min(94vw, 760px); max-height: 90vh; overflow: auto;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--line); border-radius: 22px; padding: 18px;
+  }
+  dialog::backdrop { background: rgba(5,9,20,.75); }
+  dialog[open] { animation: pop .18s ease; }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  dialog h2 { margin: 0 0 10px; }
+  .team { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .team .mini { background: var(--surface-2); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  .team .mini img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+  .team .mini div { padding: 8px; font-size: .85rem; }
+  .team .mini b { display: block; }
+  .team .mini .price { font-size: 1rem; }
+  .dialog-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; justify-content: flex-end; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(170px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+    transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    background: var(--text); color: var(--bg); font-weight: 700;
+    padding: 12px 18px; border-radius: 999px; max-width: 92vw; text-align: center;
+    transition: opacity .2s ease, transform .2s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="brand" id="brandName"></p>
+    <h1>Build your Axie team</h1>
+    <p class="lede" id="lede"></p>
+
+    <ol class="steps" aria-label="How it works">
+      <li>Tap the Axies you want (up to 3)</li>
+      <li>Check out: pay with GCash and upload your receipt</li>
+      <li>Get your Axies in your Ronin wallet</li>
+    </ol>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="controls">
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort">
+        <option value="priceAsc">Price: low to high</option>
+        <option value="priceDesc">Price: high to low</option>
+        <option value="speed">Speed: fastest</option>
+        <option value="breeds">Fewest breeds</option>
+        <option value="lvl2">Most level 2 parts</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="seller">Seller</label>
+      <select id="seller"></select>
+    </div>
+    <p class="count" id="count" aria-live="polite"></p>
+  </div>
+
+  <ul class="grid" id="grid" aria-label="Available Axies"></ul>
+
+  <section id="checkout" aria-labelledby="checkoutTitle">
+    <h2 id="checkoutTitle">Checkout</h2>
+    <p class="muted">Pay with GCash, then send me your receipt so I can confirm and send your Axies.</p>
+
+    <h3>Your team</h3>
+    <ul class="summary" id="summary"></ul>
+
+    <div class="pay">
+      <div>
+        <h3>1. Pay with GCash</h3>
+        <div class="gcash">
+          <dl>
+            <dt>Account name</dt><dd id="gName"></dd>
+            <dt>GCash number</dt><dd id="gNumber"></dd>
+          </dl>
+          <button class="btn small" id="copyNumber" type="button">Copy number</button>
+        </div>
+      </div>
+      <div id="qrBox"></div>
+    </div>
+
+    <h3>2. Your Ronin wallet address</h3>
+    <div class="field">
+      <label for="wallet">Where should I send your Axies?</label>
+      <input type="text" id="wallet" placeholder="ronin:0x… or 0x…" autocomplete="off" spellcheck="false" inputmode="text">
+    </div>
+
+    <h3>3. Your GCash receipt</h3>
+    <div class="field">
+      <label for="receipt">Choose a screenshot of your payment</label>
+      <input type="file" id="receipt" accept="image/*">
+    </div>
+    <img id="receiptPreview" alt="Preview of your uploaded receipt">
+
+    <p class="notice">This page can&rsquo;t send your receipt to me. After paying, tap <b>Copy order</b> and send it with your receipt screenshot to me on TikTok (<a id="tiktokLink2" href="#" target="_blank" rel="noopener"></a>).</p>
+  </section>
+
+  <p class="help">No Axie account yet? <a id="videoLink" href="#" target="_blank" rel="noopener">Watch this video</a></p>
+</main>
+
+<!-- Sticky bottom bar -->
+<div class="bar">
+  <div class="bar-inner">
+    <div class="total-box"><span>Team total</span><strong id="total">₱0</strong></div>
+    <div class="bar-actions">
+      <button class="btn" id="clearBtn" type="button">Clear</button>
+      <button class="btn" id="copyBtn" type="button">Copy order</button>
+      <button class="btn primary" id="viewBtn" type="button">View team</button>
+    </div>
+  </div>
+</div>
+
+<!-- Team modal -->
+<dialog id="teamDialog" aria-labelledby="teamTitle">
+  <h2 id="teamTitle">Your team</h2>
+  <div class="team" id="teamGrid"></div>
+  <p><strong id="teamTotal"></strong></p>
+  <p class="muted" id="teamMsg"></p>
+  <div class="dialog-actions">
+    <button class="btn" id="closeDialog" type="button">Close</button>
+    <button class="btn primary" id="toCheckout" type="button">Go to checkout</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =====================================================================
+   1. EDIT YOUR STORE DETAILS HERE
+   ===================================================================== */
+const CONFIG = {
+  storeName:   "Axie Store",                           // shown above the title
+  yourName:    "YOUR NAME",                            // e.g. "Makoy"
+  tiktokHandle:"@yourhandle",                          // shown as text
+  tiktokUrl:   "https://www.tiktok.com/@yourhandle",   // your TikTok profile link
+  videoUrl:    "https://www.tiktok.com/@yourhandle",   // link to your "how to make an Axie account" video
+  gcashName:   "YOUR GCASH NAME",                      // name on your GCash account
+  gcashNumber: "09XX XXX XXXX",                        // your GCash number
+  qrImage:     "",                                     // path to your GCash QR image, e.g. "qr.png" (upload it next to index.html). Leave "" to show a placeholder.
+  maxPick:     3                                       // most Axies a buyer can pick
+};
+
+/* =====================================================================
+   2. EDIT YOUR AXIES HERE (one { ... } per Axie)
+   - image:   a link or file name like "axies/1.png". Leave "" to use a placeholder picture.
+   - price:   number in pesos, no commas (1500 = ₱1,500)
+   - speed:   higher = faster
+   - breeds:  number of breeds (lower is better)
+   - lvl2:    number of level 2 parts
+   - seller:  your name or another seller's name (used by the Seller filter)
+   ===================================================================== */
+const ITEMS = [
+  { id: 1,  name: "Axie #1001",  image: "", price: 1500, speed: 61, breeds: 0, lvl2: 4, seller: "Seller A" },
+  { id: 2,  name: "Axie #1002",  image: "", price: 900,  speed: 54, breeds: 1, lvl2: 2, seller: "Seller A" },
+  { id: 3,  name: "Axie #1003",  image: "", price: 2300, speed: 70, breeds: 0, lvl2: 5, seller: "Seller B" },
+  { id: 4,  name: "Axie #1004",  image: "", price: 650,  speed: 48, breeds: 2, lvl2: 1, seller: "Seller A" },
+  { id: 5,  name: "Axie #1005",  image: "", price: 1750, speed: 66, breeds: 1, lvl2: 3, seller: "Seller B" },
+  { id: 6,  name: "Axie #1006",  image: "", price: 3100, speed: 75, breeds: 0, lvl2: 6, seller: "Seller B" },
+  { id: 7,  name: "Axie #1007",  image: "", price: 1200, speed: 58, breeds: 2, lvl2: 3, seller: "Seller A" },
+  { id: 8,  name: "Axie #1008",  image: "", price: 800,  speed: 52, breeds: 3, lvl2: 2, seller: "Seller A" },
+  { id: 9,  name: "Axie #1009",  image: "", price: 2000, speed: 68, breeds: 1, lvl2: 4, seller: "Seller B" },
+  { id: 10, name: "Axie #1010",  image: "", price: 500,  speed: 45, breeds: 3, lvl2: 0, seller: "Seller A" },
+  { id: 11, name: "Axie #1011",  image: "", price: 2650, speed: 72, breeds: 0, lvl2: 5, seller: "Seller B" },
+  { id: 12, name: "Axie #1012",  image: "", price: 1100, speed: 57, breeds: 2, lvl2: 2, seller: "Seller A" }
+];
+
+/* =====================================================================
+   3. THE CODE (you don't need to edit below this line)
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const peso = n => "₱" + Number(n).toLocaleString("en-PH");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+let selected = [];   // ids in the order they were picked
+
+/* Placeholder picture used when an item has no image */
+const PALETTES = [["#f59a4b","#fde7cf"],["#4fb3e8","#d6eefb"],["#7cc56a","#e1f3d9"],["#f58fb1","#fde0ea"],["#e8564a","#fbd9d5"],["#a98be0","#e8def8"]];
+function placeholder(id) {
+  const [c1, c2] = PALETTES[id % PALETTES.length];
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><rect width='200' height='200' fill='${c2}'/><path d='M60 62 L45 25 L82 50Z M140 62 L155 25 L118 50Z' fill='${c1}'/><ellipse cx='100' cy='118' rx='62' ry='55' fill='${c1}'/><ellipse cx='78' cy='103' rx='13' ry='16' fill='#fff'/><ellipse cx='122' cy='103' rx='13' ry='16' fill='#fff'/><circle cx='81' cy='106' r='7' fill='#16213e'/><circle cx='119' cy='106' r='7' fill='#16213e'/><path d='M82 138 Q100 152 118 138' stroke='#16213e' stroke-width='5' fill='none' stroke-linecap='round'/></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+const imgOf = item => item.image || placeholder(item.id);
+const byId = id => ITEMS.find(i => i.id === id);
+
+/* Fill in text from CONFIG */
+function applyConfig() {
+  $("brandName").textContent = CONFIG.storeName;
+  document.title = CONFIG.storeName;
+  $("lede").innerHTML = `Pick up to ${CONFIG.maxPick} Axies, pay with GCash, and they&rsquo;re sent straight to your Ronin wallet once I confirm your payment. Questions? Message me on TikTok (<a href="${esc(CONFIG.tiktokUrl)}" target="_blank" rel="noopener">${esc(CONFIG.tiktokHandle)}</a>).`;
+  $("tiktokLink2").href = CONFIG.tiktokUrl;
+  $("tiktokLink2").textContent = CONFIG.tiktokHandle;
+  $("videoLink").href = CONFIG.videoUrl;
+  $("gName").textContent = CONFIG.gcashName;
+  $("gNumber").textContent = CONFIG.gcashNumber;
+  $("qrBox").innerHTML = CONFIG.qrImage
+    ? `<img class="qr" src="${esc(CONFIG.qrImage)}" alt="GCash QR code for ${esc(CONFIG.gcashName)}">`
+    : `<div class="qr-empty">Your GCash QR code goes here. Set <code>qrImage</code> at the top of the file.</div>`;
+}
+
+/* Seller filter options */
+function buildSellers() {
+  const sellers = [...new Set(ITEMS.map(i => i.seller))];
+  $("seller").innerHTML = `<option value="all">All sellers</option>` + sellers.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+}
+
+/* Sort + filter + draw the grid */
+function visibleItems() {
+  const sellerVal = $("seller").value;
+  const list = ITEMS.filter(i => sellerVal === "all" || i.seller === sellerVal);
+  const sorts = {
+    priceAsc:  (a, b) => a.price - b.price,
+    priceDesc: (a, b) => b.price - a.price,
+    speed:     (a, b) => b.speed - a.speed || a.price - b.price,
+    breeds:    (a, b) => a.breeds - b.breeds || a.price - b.price,
+    lvl2:      (a, b) => b.lvl2 - a.lvl2 || a.price - b.price
+  };
+  return list.sort(sorts[$("sort").value]);
+}
+
+function renderGrid() {
+  const list = visibleItems();
+  $("count").innerHTML = `Showing ${list.length} Axie${list.length === 1 ? "" : "s"} · <strong>${selected.length} of ${CONFIG.maxPick}</strong> picked`;
+  $("grid").innerHTML = list.map(item => {
+    const on = selected.includes(item.id);
+    return `<li>
+      <button class="card" type="button" data-id="${item.id}" aria-pressed="${on}">
+        <img src="${esc(imgOf(item))}" alt="" loading="lazy">
+        <span class="check" aria-hidden="true">✓</span>
+        <span class="info" style="display:block">
+          <p class="name">${esc(item.name)}</p>
+          <p class="seller">Seller: ${esc(item.seller)}</p>
+          <ul class="stats">
+            <li>Speed <b>${item.speed}</b></li>
+            <li>Breeds <b>${item.breeds}</b></li>
+            <li>Lv 2 parts <b>${item.lvl2}</b></li>
+          </ul>
+          <p class="price">${peso(item.price)}</p>
+        </span>
+      </button>
+    </li>`;
+  }).join("");
+}
+
+/* Selecting */
+function toggle(id) {
+  const at = selected.indexOf(id);
+  if (at >= 0) {
+    selected.splice(at, 1);
+  } else if (selected.length >= CONFIG.maxPick) {
+    toast(`You can pick up to ${CONFIG.maxPick} Axies. Tap a picked one to remove it first.`);
+    return;
+  } else {
+    selected.push(id);
+  }
+  update();
+}
+
+function total() { return selected.reduce((sum, id) => sum + byId(id).price, 0); }
+
+function update() {
+  $("total").textContent = peso(total());
+  renderGrid();
+  renderSummary();
+}
+
+function renderSummary() {
+  if (!selected.length) {
+    $("summary").innerHTML = `<li class="muted">Nothing picked yet. Tap Axies above to build your team.</li>`;
+    return;
+  }
+  $("summary").innerHTML = selected.map(id => {
+    const i = byId(id);
+    return `<li><span>${esc(i.name)}</span><span>${peso(i.price)}</span></li>`;
+  }).join("") + `<li class="total"><span>Team total</span><span>${peso(total())}</span></li>`;
+}
+
+/* Toast messages */
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* Copy to clipboard (with a fallback for older browsers) */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (err) {}
+    ta.remove();
+    return ok;
+  }
+}
+
+function orderText() {
+  const lines = selected.map((id, n) => `${n + 1}. ${byId(id).name} - ${peso(byId(id).price)}`);
+  const wallet = $("wallet").value.trim() || "(not entered yet)";
+  return [`${CONFIG.storeName} order`, ...lines, `Team total: ${peso(total())}`, `Ronin wallet: ${wallet}`].join("\n");
+}
+
+/* Buttons */
+$("clearBtn").addEventListener("click", () => {
+  if (!selected.length) return toast("Your team is already empty.");
+  selected = [];
+  update();
+  toast("Team cleared.");
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  if (!selected.length) return toast("Pick at least 1 Axie first.");
+  toast((await copyText(orderText())) ? "Order copied. Paste it in TikTok." : "Couldn’t copy. Try again.");
+});
+
+$("copyNumber").addEventListener("click", async () => {
+  toast((await copyText(CONFIG.gcashNumber.replace(/\s/g, ""))) ? "GCash number copied." : "Couldn’t copy. Try again.");
+});
+
+/* Team modal */
+const dlg = $("teamDialog");
+$("viewBtn").addEventListener("click", () => {
+  if (!selected.length) return toast("Pick at least 1 Axie to view your team.");
+  $("teamGrid").innerHTML = selected.map(id => {
+    const i = byId(id);
+    return `<div class="mini"><img src="${esc(imgOf(i))}" alt="${esc(i.name)}"><div><b>${esc(i.name)}</b>Speed ${i.speed} · ${i.breeds} breeds<p class="price">${peso(i.price)}</p></div></div>`;
+  }).join("");
+  $("teamTotal").textContent = `Team total: ${peso(total())}`;
+  $("teamMsg").innerHTML = `Take a screenshot and send it to ${esc(CONFIG.yourName)} on TikTok (${esc(CONFIG.tiktokHandle)}).`;
+  dlg.showModal();
+});
+$("closeDialog").addEventListener("click", () => dlg.close());
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });   // click outside to close
+$("toCheckout").addEventListener("click", () => {
+  dlg.close();
+  $("checkout").scrollIntoView({ behavior: "smooth" });
+});
+
+/* Receipt preview (stays on the buyer's device, nothing is uploaded) */
+$("receipt").addEventListener("change", e => {
+  const file = e.target.files[0];
+  const img = $("receiptPreview");
+  if (!file) { img.style.display = "none"; return; }
+  const reader = new FileReader();
+  reader.onload = () => { img.src = reader.result; img.style.display = "block"; };
+  reader.readAsDataURL(file);
+});
+
+/* Grid taps + sort/filter changes */
+$("grid").addEventListener("click", e => {
+  const card = e.target.closest(".card");
+  if (card) toggle(Number(card.dataset.id));
+});
+$("sort").addEventListener("change", renderGrid);
+$("seller").addEventListener("change", renderGrid);
+
+/* Start */
+applyConfig();
+buildSellers();
+update();
+</script>
+</body>
+</html>
